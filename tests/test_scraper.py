@@ -118,3 +118,76 @@ def test_parse_all_six_levels():
     """
     _, flat = parse(html)
     assert flat == [(1, "1"), (2, "2"), (3, "3"), (4, "4"), (5, "5"), (6, "6")]
+
+
+from scraper import format_tree
+
+
+def test_format_tree_with_title_and_headings():
+    tree = [
+        {
+            "level": 1,
+            "text": "Welcome",
+            "children": [
+                {
+                    "level": 2,
+                    "text": "Section One",
+                    "children": [
+                        {"level": 3, "text": "Subpoint", "children": []}
+                    ],
+                },
+                {"level": 2, "text": "Section Two", "children": []},
+            ],
+        }
+    ]
+    output = format_tree("Example Domain", tree)
+    expected = (
+        "Title: Example Domain\n"
+        "\n"
+        "Headings:\n"
+        "  h1: Welcome\n"
+        "    h2: Section One\n"
+        "      h3: Subpoint\n"
+        "    h2: Section Two\n"
+    )
+    assert output == expected
+
+
+def test_format_tree_no_title():
+    tree = [{"level": 1, "text": "Hi", "children": []}]
+    output = format_tree(None, tree)
+    assert output == "Title: (none)\n\nHeadings:\n  h1: Hi\n"
+
+
+def test_format_tree_no_headings():
+    output = format_tree("Just a title", [])
+    assert output == "Title: Just a title\n\nHeadings:\n  (none)\n"
+
+
+def test_format_tree_indent_is_two_spaces_per_nesting_level():
+    # h1 at depth 0 -> 2 spaces; child at depth 1 -> 4 spaces, etc.
+    tree = [
+        {
+            "level": 1,
+            "text": "A",
+            "children": [
+                {
+                    "level": 3,  # skipped level — depth still increments by 1
+                    "text": "B",
+                    "children": [
+                        {"level": 4, "text": "C", "children": []}
+                    ],
+                }
+            ],
+        }
+    ]
+    output = format_tree("T", tree)
+    expected = (
+        "Title: T\n"
+        "\n"
+        "Headings:\n"
+        "  h1: A\n"
+        "    h3: B\n"
+        "      h4: C\n"
+    )
+    assert output == expected

@@ -46,3 +46,18 @@ def nest(flat):
             roots.append(node)
         stack.append((level, node))
     return roots
+
+
+def format_tree(title, tree):
+    """Render the title and heading tree as a multi-line string for stdout."""
+    lines = [f"Title: {title if title is not None else '(none)'}", "", "Headings:"]
+    if not tree:
+        lines.append("  (none)")
+    else:
+        def walk(nodes, depth):
+            for node in nodes:
+                indent = "  " * (depth + 1)
+                lines.append(f"{indent}h{node['level']}: {node['text']}")
+                walk(node["children"], depth + 1)
+        walk(tree, 0)
+    return "\n".join(lines) + "\n"
