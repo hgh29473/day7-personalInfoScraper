@@ -250,3 +250,63 @@ def test_fetch_accepts_text_html_with_charset():
     with patch("scraper.requests.get") as mock_get:
         mock_get.return_value = _mock_response(content_type="text/html; charset=ISO-8859-1")
         assert fetch("https://example.com/") == "<html></html>"
+
+
+import json
+import sys
+from scraper import main
+
+
+def test_main_pretty_prints_to_stdout(capsys, tmp_path):
+    fake_html = "<html><head><title>T</title></head><body><h1>H</h1></body></html>"
+    with patch("scraper.fetch", return_value=fake_html):
+        exit_code = main(["https://example.com/"])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Title: T" in captured.out
+    assert "h1: H" in captured.out
+    assert captured.err == ""
+
+
+def test_main_writes_json_when_output_given(capsys, tmp_path):
+    fake_html = "<html><head><title>T</title></head><body><h1>H</h1></body></html>"
+    out_path = tmp_path / "out.json"
+    with patch("scraper.fetch", return_value=fake_html):
+        exit_code = main(["https://example.com/", "-o", str(out_path)])
+    assert exit_code == 0
+    data = json.loads(out_path.read_text(encoding="utf-8"))
+    assert data == {
+        "url": "https://example.com/",
+        "title": "T",
+        "headings": [{"level": 1, "text": "H", "children": []}],
+    }
+    captured = capsys.readouterr()
+    assert f"Wrote {out_path}" in captured.out
+
+
+def test_main_handles_request_exception(capsys):
+    with patch("scraper.fetch", side_effect=requests.exceptions.ConnectionError("nope")):
+        exit_code = main(["https://example.com/"])
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("Error: ")
+    assert "nope" in captured.err
+
+
+def test_main_handles_value_error_for_non_html(capsys):
+    with patch("scraper.fetch", side_effect=ValueError("expected HTML content, got application/pdf")):
+        exit_code = main(["https://example.com/file.pdf"])
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Error: expected HTML content" in captured.err
+
+
+def test_main_handles_oserror_on_write(capsys, tmp_path):
+    fake_html = "<html><head><title>T</title></head><body></body></html>"
+    bad_path = tmp_path / "nonexistent_dir" / "out.json"  # parent dir doesn't exist
+    with patch("scraper.fetch", return_value=fake_html):
+        exit_code = main(["https://example.com/", "-o", str(bad_path)])
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err.startswith("Error: ")

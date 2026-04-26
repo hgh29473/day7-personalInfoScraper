@@ -1,3 +1,7 @@
+import argparse
+import json
+import sys
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -83,3 +87,38 @@ def format_tree(title, tree):
                 walk(node["children"], depth + 1)
         walk(tree, 0)
     return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    """CLI entry point. Returns the exit code."""
+    parser = argparse.ArgumentParser(
+        description="Fetch a URL and extract its title and heading structure."
+    )
+    parser.add_argument("url", help="The URL to fetch.")
+    parser.add_argument(
+        "-o", "--output",
+        help="Write JSON output to this path instead of pretty-printing to stdout.",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        html = fetch(args.url)
+        title, flat = parse(html)
+        tree = nest(flat)
+
+        if args.output:
+            payload = {"url": args.url, "title": title, "headings": tree}
+            with open(args.output, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            print(f"Wrote {args.output}")
+        else:
+            sys.stdout.write(format_tree(title, tree))
+        return 0
+    except (requests.exceptions.RequestException, ValueError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
