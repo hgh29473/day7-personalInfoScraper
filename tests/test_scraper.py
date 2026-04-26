@@ -191,3 +191,62 @@ def test_format_tree_indent_is_two_spaces_per_nesting_level():
         "      h4: C\n"
     )
     assert output == expected
+
+
+from unittest.mock import patch, MagicMock
+import pytest
+import requests
+from scraper import fetch
+
+
+def _mock_response(text="<html></html>", content_type="text/html; charset=utf-8", status=200):
+    resp = MagicMock()
+    resp.text = text
+    resp.headers = {"Content-Type": content_type}
+    resp.status_code = status
+    if status >= 400:
+        resp.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            f"{status} Error"
+        )
+    else:
+        resp.raise_for_status.return_value = None
+    return resp
+
+
+def test_fetch_returns_response_text_for_html():
+    with patch("scraper.requests.get") as mock_get:
+        mock_get.return_value = _mock_response(text="<html>hi</html>")
+        result = fetch("https://example.com/")
+        assert result == "<html>hi</html>"
+
+
+def test_fetch_sends_browser_user_agent():
+    with patch("scraper.requests.get") as mock_get:
+        mock_get.return_value = _mock_response()
+        fetch("https://example.com/")
+        kwargs = mock_get.call_args.kwargs
+        assert "User-Agent" in kwargs["headers"]
+        # Should not be the default python-requests UA
+        assert "python-requests" not in kwargs["headers"]["User-Agent"].lower()
+        assert kwargs["timeout"] == 10
+
+
+def test_fetch_raises_value_error_for_non_html_content_type():
+    with patch("scraper.requests.get") as mock_get:
+        mock_get.return_value = _mock_response(content_type="application/pdf")
+        with pytest.raises(ValueError, match="expected HTML"):
+            fetch("https://example.com/file.pdf")
+
+
+def test_fetch_propagates_http_error():
+    with patch("scraper.requests.get") as mock_get:
+        mock_get.return_value = _mock_response(status=404)
+        with pytest.raises(requests.exceptions.HTTPError):
+            fetch("https://example.com/missing")
+
+
+def test_fetch_accepts_text_html_with_charset():
+    # Content-Type often has parameters: "text/html; charset=utf-8"
+    with patch("scraper.requests.get") as mock_get:
+        mock_get.return_value = _mock_response(content_type="text/html; charset=ISO-8859-1")
+        assert fetch("https://example.com/") == "<html></html>"

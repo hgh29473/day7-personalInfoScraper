@@ -1,4 +1,26 @@
+import requests
 from bs4 import BeautifulSoup
+
+_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+def fetch(url):
+    """GET the URL and return decoded HTML body.
+
+    Raises:
+      requests.exceptions.RequestException: network error or HTTP 4xx/5xx.
+      ValueError: response Content-Type is not text/html.
+    """
+    response = requests.get(url, headers={"User-Agent": _USER_AGENT}, timeout=10)
+    response.raise_for_status()
+    content_type = response.headers.get("Content-Type", "")
+    if not content_type.lower().startswith("text/html"):
+        raise ValueError(f"expected HTML content, got {content_type or '(no Content-Type)'}")
+    return response.text
 
 
 def parse(html):
