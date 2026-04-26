@@ -1,3 +1,31 @@
+from bs4 import BeautifulSoup
+
+
+def parse(html):
+    """Parse HTML and return (title, flat_headings).
+
+    title: stripped text of the first <title> tag, or None if missing/empty.
+    flat_headings: list of (level, text) for every h1..h6 in document
+    order. Headings whose stripped text is empty are skipped.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+
+    title_tag = soup.title
+    if title_tag is not None:
+        title_text = title_tag.get_text(strip=True)
+        title = title_text if title_text else None
+    else:
+        title = None
+
+    flat = []
+    for tag in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
+        level = int(tag.name[1])
+        text = tag.get_text(strip=True, separator=" ")
+        if text:
+            flat.append((level, text))
+    return title, flat
+
+
 def nest(flat):
     """Convert a flat list of (level, text) headings into a tree.
 
